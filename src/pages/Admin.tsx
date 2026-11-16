@@ -13,6 +13,8 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { syncToMeta } from "@/lib/syncToMeta";
 import { createClientHandoff, type HandoffRecipient } from "@/lib/clientHandoff";
+import { approvedCompletionPatch, completionNeedsApproval } from "@/lib/completionApproval";
+import { CompletionAmountDialog } from "@/components/CompletionAmountDialog";
 import { SEOHead } from "@/components/SEOHead";
 import { 
   LogOut, 
@@ -334,6 +336,9 @@ export default function Admin() {
   const [emailBrand, setEmailBrand] = useState("autopaskolos");
   const [amountDraft, setAmountDraft] = useState("");
   const [savingAmount, setSavingAmount] = useState(false);
+  const [completionQueue, setCompletionQueue] = useState<Submission[]>([]);
+  const [approvingCompletion, setApprovingCompletion] = useState(false);
+  const completionSavingRef = useRef(false);
   const [handingOff, setHandingOff] = useState(false);
   const [draggedSubmission, setDraggedSubmission] = useState<string | null>(null);
   const [dragOverColumn, setDragOverColumn] = useState<string | null>(null);
@@ -902,6 +907,11 @@ export default function Admin() {
   };
 
   const handleStatusChange = async (submissionId: string, newStatus: string) => {
+    if (completionNeedsApproval(newStatus)) {
+      const lead = submissions.find(s => s.id === submissionId);
+      if (lead) setCompletionQueue([lead]);
+      return;
+    }
     try {
       const { error } = await supabase
         .from("contact_submissions")
@@ -923,16 +933,39 @@ export default function Admin() {
       // Sync status change to Meta (fire-and-forget)
       syncToMeta({ type: "status_change", submission_id: submissionId, new_status: newStatus });
 
-      // Notify Make.com when a lead is moved to "Užbaigti"
-      if (newStatus === "completed") {
-        sendCompletedToMake(submissions.find(s => s.id === submissionId), submissionId);
-      }
     } catch (error) {
       toast({
         title: "Klaida",
         description: "Nepavyko atnaujinti statuso",
         variant: "destructive",
       });
+    }
+  };
+
+  const handleApproveCompletion = async (amount: string) => {
+    const lead = completionQueue[0];
+    if (!lead || completionSavingRef.current) return;
+    completionSavingRef.current = true;
+    setApprovingCompletion(true);
+    try {
+      const patch = approvedCompletionPatch(amount, true);
+      const { data, error } = await supabase.from("contact_submissions")
+        .update(patch).eq("id", lead.id).is("deleted_at", null).select("*").single();
+      if (error || !data) throw error || new Error("Paraiška nerasta");
+      const updated = data as Submission;
+      setSubmissions(prev => prev.map(s => s.id === lead.id ? updated : s));
+      setSelectedSubmission(prev => prev?.id === lead.id ? updated : prev);
+      syncToMeta({ type: "status_change", submission_id: lead.id, new_status: "completed" });
+      sendCompletedToMake(updated, lead.id);
+      setCompletionQueue(prev => prev.filter(s => s.id !== lead.id));
+      setFbSelected(prev => prev.filter(id => id !== lead.id));
+      setFbBulkStatus("");
+      toast({ title: "Suma patvirtinta – paraiška užbaigta" });
+    } catch {
+      toast({ title: "Klaida", description: "Nepavyko užbaigti paraiškos. Bandykite dar kartą.", variant: "destructive" });
+    } finally {
+      completionSavingRef.current = false;
+      setApprovingCompletion(false);
     }
   };
 
@@ -1013,6 +1046,10 @@ export default function Admin() {
   // Masinis statuso keitimas pažymėtiems Facebook lead'ams
   const handleBulkStatusChange = async (ids: string[], newStatus: string) => {
     if (ids.length === 0 || !newStatus) return;
+    if (completionNeedsApproval(newStatus)) {
+      setCompletionQueue(submissions.filter(s => ids.includes(s.id)));
+      return;
+    }
     try {
       const { error } = await supabase
         .from("contact_submissions")
@@ -1031,13 +1068,9 @@ export default function Admin() {
         description: statusConfig.find((s) => s.value === newStatus)?.label || newStatus,
       });
 
-      // Masinis keitimas elgiasi kaip atskiri pervedimai: kiekvienam įrašui
-      // sukamas tas pats Meta sinchronizavimas, o „Užbaigti" atveju – ir
-      // Make.com pranešimas (fire-and-forget, kaip handleStatusChange).
+      // Užbaigimas vyksta tik per sumos patvirtinimo langą.
       ids.forEach((id) => {
-        const lead = submissions.find((s) => s.id === id);
         syncToMeta({ type: "status_change", submission_id: id, new_status: newStatus });
-        if (newStatus === "completed") sendCompletedToMake(lead, id);
       });
     } catch (error) {
       toast({
@@ -1684,13 +1717,17 @@ export default function Admin() {
     }
 
     // Move any submissions (active or trashed) with this status to the first remaining column
-    const fallbackStatus = updatedConfig[0].value;
+    const fallbackStatus = updatedConfig.find(s => !completionNeedsApproval(s.value))?.value;
     const affected = [
       ...submissions.filter(s => s.status === columnValue),
       ...deletedSubmissions.filter(s => s.status === columnValue),
     ];
 
     if (affected.length > 0) {
+      if (!fallbackStatus) {
+        toast({ title: "Negalima ištrinti", description: "Pirmiausia patvirtinkite klientų sumas ir perkelkite juos į „Užbaigti“.", variant: "destructive" });
+        return;
+      }
       const ids = affected.map(s => s.id);
       const { error: moveError } = await supabase
         .from("contact_submissions")
@@ -1714,7 +1751,7 @@ export default function Admin() {
 
     toast({
       title: `Kolonėlė "${column.label}" ištrinta`,
-      description: affected.length > 0 ? `Perkelta ${affected.length} paraiška(-ų) į "${updatedConfig[0].label}".` : undefined,
+      description: affected.length > 0 ? `Perkelta ${affected.length} paraiška(-ų) į "${updatedConfig.find(s => s.value === fallbackStatus)?.label}".` : undefined,
     });
   };
 
@@ -4092,6 +4129,17 @@ export default function Admin() {
           )}
         </SheetContent>
       </Sheet>
+
+      {completionQueue[0] && (
+        <CompletionAmountDialog
+          key={completionQueue[0].id}
+          lead={completionQueue[0]}
+          count={completionQueue.length}
+          saving={approvingCompletion}
+          onCancel={() => setCompletionQueue([])}
+          onApprove={handleApproveCompletion}
+        />
+      )}
 
       {/* AI Chat */}
       <AdminAIChat context={`Iš viso užklausų: ${submissions.length}, Naujų: ${submissions.filter(s => s.status === 'new').length}, Susisiekta: ${submissions.filter(s => s.status === 'contacted').length}, Užbaigta: ${submissions.filter(s => s.status === 'completed').length}, Priminimų: ${reminders.length}`} />

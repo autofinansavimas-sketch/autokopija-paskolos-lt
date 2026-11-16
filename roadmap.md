@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Sumos patvirtinimas prieš „Užbaigti“ visiems administravimo statuso keitimo būdams ir patikrinimas.
+
 - [x] Pasiūlymo langas išeinančiam lankytojui su nuotrauka ir kontaktų forma.
 
 - [x] Greitas perdavimas kolegai perskambinti su priskyrimu, kitu veiksmu ir komentaru.
