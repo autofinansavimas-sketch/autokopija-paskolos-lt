@@ -98,7 +98,7 @@ export function CarMatchesBell({ onOpenSubmission }: { onOpenSubmission: (id: st
 
   useEffect(() => {
     load();
-    const t = setInterval(load, 5 * 60 * 1000);
+    const t = setInterval(() => { if (document.visibilityState === "visible") load(); }, 15 * 60 * 1000);
     return () => clearInterval(t);
   }, []);
 

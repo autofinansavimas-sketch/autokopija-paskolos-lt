@@ -60,10 +60,8 @@ export default function OperatorTimeStats() {
     void fetchData();
     const onUpdate = () => void fetchData();
     window.addEventListener("operator-time-updated", onUpdate);
-    const interval = setInterval(fetchData, 60_000);
     return () => {
       window.removeEventListener("operator-time-updated", onUpdate);
-      clearInterval(interval);
     };
   }, [fetchData]);
 

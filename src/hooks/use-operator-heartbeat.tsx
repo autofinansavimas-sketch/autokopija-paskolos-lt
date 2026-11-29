@@ -4,7 +4,7 @@ import type { Operator } from "@/hooks/use-operator";
 
 // Sends a heartbeat every HEARTBEAT_MS that the tab is visible,
 // crediting the active operator with that many seconds.
-const HEARTBEAT_MS = 60_000;
+const HEARTBEAT_MS = 5 * 60_000;
 
 export function useOperatorHeartbeat(operator: Operator | null) {
   const lastTickRef = useRef<number>(Date.now());

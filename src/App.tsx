@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { useState } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -6,19 +7,19 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
 import Index from "./pages/Index";
-import NotFound from "./pages/NotFound";
-import PrivacyPolicy from "./pages/PrivacyPolicy";
-import Terms from "./pages/Terms";
-import PaskolaAutomobiliui from "./pages/PaskolaAutomobiliui";
-import PaskoluRefinansavimas from "./pages/PaskoluRefinansavimas";
-import VartojimoPaskola from "./pages/VartojimoPaskola";
-import KiekGaliuPasiskolinti from "./pages/KiekGaliuPasiskolinti";
-import Naujienos from "./pages/Naujienos";
-import Naujiena from "./pages/Naujiena";
+const NotFound = lazy(() => import("./pages/NotFound"));
+const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
+const Terms = lazy(() => import("./pages/Terms"));
+const PaskolaAutomobiliui = lazy(() => import("./pages/PaskolaAutomobiliui"));
+const PaskoluRefinansavimas = lazy(() => import("./pages/PaskoluRefinansavimas"));
+const VartojimoPaskola = lazy(() => import("./pages/VartojimoPaskola"));
+const KiekGaliuPasiskolinti = lazy(() => import("./pages/KiekGaliuPasiskolinti"));
+const Naujienos = lazy(() => import("./pages/Naujienos"));
+const Naujiena = lazy(() => import("./pages/Naujiena"));
 
-import AdminLogin from "./pages/AdminLogin";
-import Admin from "./pages/Admin";
-import MetaReview from "./pages/MetaReview";
+const AdminLogin = lazy(() => import("./pages/AdminLogin"));
+const Admin = lazy(() => import("./pages/Admin"));
+const MetaReview = lazy(() => import("./pages/MetaReview"));
 import { CookieConsent } from "./components/CookieConsent";
 import { WhatsAppButton } from "./components/WhatsAppButton";
 
@@ -32,6 +33,7 @@ const App = () => {
         <Toaster />
         <Sonner />
         <BrowserRouter>
+          <Suspense fallback={null}>
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/paskola-automobiliui" element={<PaskolaAutomobiliui />} />
@@ -49,6 +51,7 @@ const App = () => {
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </Suspense>
           <WhatsAppButton />
           <CookieConsent />
         </BrowserRouter>
