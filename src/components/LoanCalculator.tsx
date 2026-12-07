@@ -311,6 +311,9 @@ export const LoanCalculator = () => {
                     <ArrowRight className="ml-2 md:ml-3 h-5 w-5 transition-transform duration-300 group-hover:translate-x-1" />
                   </Button>
                 </div>
+                <p className="mt-3 text-center text-[11px] leading-snug text-muted-foreground">
+                  Dėmesio! Skolinatės pinigus. Įvertinkite, ar galėsite grąžinti. Skaičiavimas preliminarus.
+                </p>
               </Card>
             </AnimatedSection>
           </div>
