@@ -312,7 +312,7 @@ export const LoanCalculator = () => {
                   </Button>
                 </div>
                 <p className="mt-3 text-center text-[11px] leading-snug text-muted-foreground">
-                  Dėmesio! Skolintis pinigus kainuoja.
+                  Dėmesio! Skolintis pinigus kainuoja. Įvertinkite savo galimybes prieš imdami paskolą.
                 </p>
               </Card>
             </AnimatedSection>
