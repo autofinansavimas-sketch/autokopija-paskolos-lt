@@ -122,6 +122,8 @@ import OperatorTimeStats from "@/components/OperatorTimeStats";
 import MyDaySummary from "@/components/MyDaySummary";
 import OperatorStats from "@/components/OperatorStats";
 import { useIsMobile } from "@/hooks/use-mobile";
+import AdminClientList from "@/components/AdminClientList";
+import { clientWorkState } from "@/lib/clientWorkQueue";
 
 const CARD_TAGS: { value: string; cls: string }[] = [
   { value: "Karštas", cls: "bg-red-100 text-red-700 border-red-200 dark:bg-red-950 dark:text-red-300" },
@@ -174,6 +176,7 @@ interface CallReminder {
   call_time: string;
   notes: string | null;
   completed: boolean;
+  assigned_operator?: string | null;
 }
 
 const FOLLOW_UP_MESSAGE = `Sveiki,
@@ -413,6 +416,8 @@ export default function Admin() {
   const [myDayOnly, setMyDayOnly] = useState(false);
   const [assignedFilter, setAssignedFilter] = useState<string>("all");
   const [tagFilter, setTagFilter] = useState<string>("all");
+  const [showExtraFilters, setShowExtraFilters] = useState(false);
+  const [showBoard, setShowBoard] = useState(false);
   const [nextActionDraft, setNextActionDraft] = useState<string>("");
   const isMobile = useIsMobile();
   const MOBILE_PAGE_SIZE = 8;
@@ -1275,28 +1280,19 @@ export default function Admin() {
   };
 
   const handleHandoff = async (sub: Submission, recipient: HandoffRecipient) => {
-    if (!currentUserId || handingOff) return;
+    if (!currentUserId || !operator || handingOff) return;
     setHandingOff(true);
     const { patch, comment } = createClientHandoff(recipient);
     const commentText = tagCommentWithOperator(comment, operator);
     try {
-      if (!await updateSubmissionFields(sub.id, patch)) return;
+      const { error } = await supabase.rpc("handoff_client", { p_submission_id: sub.id, p_recipient: recipient, p_operator: operator });
+      if (error) throw error;
+      setSubmissions(prev => prev.map(item => item.id === sub.id ? { ...item, ...patch } : item));
+      setSelectedSubmission(prev => prev?.id === sub.id ? { ...prev, ...patch } : prev);
       if (selectedSubmissionRef.current?.id === sub.id) setNextActionDraft(patch.next_action);
-      const { data, error } = await supabase.from("submission_comments")
-        .insert({ submission_id: sub.id, comment: commentText, user_id: currentUserId })
-        .select().single();
-      if (error) {
-        toast({ title: `Perduota: ${recipient}`, description: "Priskyrimas ir kitas veiksmas išsaugoti, bet komentaro įrašyti nepavyko.", variant: "destructive" });
-        return;
-      }
-      const profile = profiles.find((p) => p.user_id === currentUserId);
-      setComments((prev) => {
-        const list = prev[sub.id] || [];
-        if (list.some((c) => c.id === data.id)) return prev;
-        return { ...prev, [sub.id]: [...list, { ...data, user_email: profile?.email || "Nežinomas", user_display_name: profile?.display_name || undefined }] };
-      });
+      await Promise.all([fetchComments(), fetchReminders()]);
       syncToMeta({ type: "comment", submission_id: sub.id, comment: commentText });
-      toast({ title: `Perduota perskambinti: ${recipient}` });
+      toast({ title: `Perduota perskambinti: ${recipient}`, description: "Kolegai sukurtas priminimas po 30 min. Esamas neužbaigtas perdavimo priminimas nekartojamas." });
     } catch {
       toast({ title: "Nepavyko užbaigti perdavimo", description: "Patikrinkite kliento priskyrimą prieš bandydami dar kartą.", variant: "destructive" });
     } finally {
@@ -1312,7 +1308,9 @@ export default function Admin() {
         if (!row.id) return;
         setSubmissions((prev) => prev.map((s) => s.id === row.id ? { ...s, ...row } : s));
         setSelectedSubmission((prev) => prev?.id === row.id ? { ...prev, ...row } : prev);
-      }).subscribe();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "call_reminders" }, () => { void fetchReminders(); })
+      .subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [currentUserId]);
 
@@ -2526,7 +2524,7 @@ export default function Admin() {
       </header>
 
       {/* Main Content with Tabs */}
-      <main className="container mx-auto px-3 sm:px-4 py-4 sm:py-6">
+      <main className="mx-auto max-w-[1800px] px-3 sm:px-6 py-4 sm:py-6">
         {/* Birthday banner — only on 2026-07-03 */}
         {(() => {
           const now = new Date();
@@ -2542,14 +2540,17 @@ export default function Admin() {
         })()}
 
         {/* My Day summary */}
-        <MyDaySummary />
+        <details className="mb-4 rounded-xl border bg-card p-3">
+          <summary className="cursor-pointer text-sm font-semibold min-h-8">Dienos suvestinė</summary>
+          <div className="pt-3"><MyDaySummary /></div>
+        </details>
 
         {/* Today's Reminders Banner */}
         <TodayReminders />
 
         
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-          <TabsList className="w-full h-auto p-1 bg-muted/50 rounded-xl grid grid-cols-4 sm:grid-cols-7 gap-1">
+          <TabsList className="w-full h-auto p-1 bg-card border rounded-xl flex justify-start overflow-x-auto gap-1">
             <TabsTrigger value="kanban" className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm transition-all">
               <LayoutDashboard className="h-4 w-4" />
               <span className="hidden sm:inline text-xs font-medium">Paraiškos</span>
@@ -2598,8 +2599,11 @@ export default function Admin() {
               onCreated={() => { void fetchSubmissions(); }}
             />
             {/* Charts Toggle & Quick Filters */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-              <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex flex-col gap-3 mb-4 rounded-2xl border bg-card p-3 sm:p-4">
+              <div className="flex items-center gap-2 flex-wrap order-2">
+                <Button variant={showExtraFilters ? "default" : "outline"} size="sm" className="min-h-11" onClick={() => setShowExtraFilters(v => !v)} aria-expanded={showExtraFilters}>Filtrai ir įrankiai</Button>
+                <Button variant="outline" size="sm" className="min-h-11" onClick={() => setShowBoard(v => !v)}>{showBoard ? "Klientų sąrašas" : "Stulpelių vaizdas"}</Button>
+                <div className={`${showExtraFilters ? "flex" : "hidden"} w-full flex-wrap items-center gap-2 border-t pt-3`}>
                 <QuickFilters 
                   activeFilter={quickFilter}
                   onFilterChange={setQuickFilter}
@@ -2672,17 +2676,18 @@ export default function Admin() {
                   {areAllColumnsCollapsed() ? <PanelTopOpen className="h-3.5 w-3.5" /> : <PanelTopClose className="h-3.5 w-3.5" />}
                   <span className="hidden sm:inline">{areAllColumnsCollapsed() ? "Išskleisti visus" : "Sutraukti visus"}</span>
                 </Button>
+                </div>
               </div>
               
               {/* Search Bar */}
-              <div className="relative w-full sm:w-64 md:w-80">
+              <div className="relative w-full order-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   ref={searchInputRef}
                   placeholder="Ieškoti (paspauskite / arba Ctrl+K)"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9 pr-16 h-8 bg-card shadow-sm"
+                  className="pl-9 pr-16 h-11 text-base bg-background shadow-sm"
                 />
                 {!searchQuery && (
                   <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 hidden sm:inline-flex items-center gap-0.5 rounded border bg-muted px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
@@ -2710,6 +2715,16 @@ export default function Admin() {
               <div className="flex items-center justify-center py-20">
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
               </div>
+            ) : !showBoard && quickFilter !== "latest" ? (
+              <AdminClientList<Submission>
+                clients={statusConfig.flatMap(col => getSubmissionsByStatus(col.value)).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())}
+                statuses={statusConfig}
+                onOpen={setSelectedSubmission}
+                commentCount={id => (comments[id] || []).length}
+                reminderCount={id => getRemindersForSubmission(id).length}
+                workState={client => clientWorkState(client, reminders, (comments[client.id] || []).map(c => c.created_at), operator)}
+                operator={operator}
+              />
             ) : quickFilter === "latest" ? (
               (() => {
                 const latest = submissions
@@ -3582,7 +3597,7 @@ export default function Admin() {
           setSelectedSubmission(null);
         }}
       >
-        <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
+        <SheetContent className="w-full sm:max-w-lg overflow-y-auto px-4 sm:px-6 pb-[max(24px,env(safe-area-inset-bottom))]">
           {selectedSubmission && (
             <>
               <SheetHeader className="pb-4 border-b">
@@ -3853,7 +3868,7 @@ export default function Admin() {
                   ))}
                   <div className="flex w-full flex-wrap gap-2 border-t pt-2">
                     {(["Aivaras", "Paulina"] as const).filter((op) => op !== operator).map((op) => (
-                      <Button key={op} variant="outline" size="sm" disabled={handingOff || !currentUserId}
+                      <Button key={op} variant="outline" size="sm" disabled={handingOff || !currentUserId || !operator}
                         className="h-auto min-h-9 whitespace-normal text-left"
                         onClick={() => handleHandoff(selectedSubmission, op)}>
                         {handingOff ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Share2 className="mr-2 h-4 w-4" />}

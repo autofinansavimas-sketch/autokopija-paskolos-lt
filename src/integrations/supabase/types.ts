@@ -87,6 +87,7 @@ export type Database = {
       }
       call_reminders: {
         Row: {
+          assigned_operator: string | null
           call_date: string
           call_time: string
           completed: boolean | null
@@ -99,6 +100,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          assigned_operator?: string | null
           call_date: string
           call_time: string
           completed?: boolean | null
@@ -110,6 +112,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          assigned_operator?: string | null
           call_date?: string
           call_time?: string
           completed?: boolean | null
@@ -689,6 +692,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      handoff_client: {
+        Args: {
+          p_operator: string
+          p_recipient: string
+          p_submission_id: string
+        }
+        Returns: undefined
+      }
       increment_operator_time: {
         Args: { _operator: string; _seconds: number }
         Returns: undefined

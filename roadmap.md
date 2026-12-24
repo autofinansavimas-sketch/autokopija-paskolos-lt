@@ -1,5 +1,11 @@
 # Roadmap
 
+- [ ] Naujas pagrindinis klientų sąrašas vietoj lentos, patogus kompiuteryje ir telefone.
+- [ ] Aiški administravimo navigacija, kompaktiški filtrai ir kliento peržiūra telefone.
+- [ ] Mano darbo eilė pagal priminimų prioritetą ir įspėjimai apie užmirštus klientus.
+- [ ] Automatinis priminimas kolegai po kliento perdavimo, išsaugomas kartu su perdavimu.
+- [ ] Naujo išdėstymo patikrinimas kompiuteryje ir telefone.
+
 - [x] Sumos patvirtinimas prieš „Užbaigti“ visiems administravimo statuso keitimo būdams ir patikrinimas.
 
 - [x] Pasiūlymo langas išeinančiam lankytojui su nuotrauka ir kontaktų forma.

@@ -50,6 +50,13 @@
       "when": 1796125626300,
       "tag": "0006_drop_open_submission_insert",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798148957917,
+      "tag": "0007_atomic_client_handoff_reminders",
+      "breakpoints": true
     }
   ]
 }
