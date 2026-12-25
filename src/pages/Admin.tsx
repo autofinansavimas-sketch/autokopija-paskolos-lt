@@ -2029,7 +2029,7 @@ export default function Admin() {
     return (
       <Card className="flex flex-col h-full">
         <div className={`px-3 py-2.5 border-b ${borderClass} bg-muted/30 space-y-2`}>
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold text-sm flex items-center gap-2">
               <span className={`w-2 h-2 rounded-full ${colorClass}`} />
               {title}
@@ -2371,7 +2371,7 @@ export default function Admin() {
             </div>
             
             {/* Actions */}
-            <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
                 <DialogTrigger asChild>
                   <Button variant="default" size="sm" className="h-8 px-2.5 sm:px-3 shadow-sm">

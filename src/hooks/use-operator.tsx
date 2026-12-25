@@ -4,6 +4,7 @@ export const OPERATORS = ["Aivaras", "Paulina"] as const;
 export type Operator = (typeof OPERATORS)[number];
 
 const STORAGE_KEY = "admin_active_operator";
+const OPERATOR_CHANGED = "admin-operator-changed";
 
 const readOperator = (): Operator | null => {
   try {
@@ -23,17 +24,24 @@ export function useOperator() {
       if (e.key === STORAGE_KEY) setOperatorState(readOperator());
     };
     window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    const onChange = () => setOperatorState(readOperator());
+    window.addEventListener(OPERATOR_CHANGED, onChange);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener(OPERATOR_CHANGED, onChange);
+    };
   }, []);
 
   const setOperator = useCallback((op: Operator) => {
     localStorage.setItem(STORAGE_KEY, op);
     setOperatorState(op);
+    window.dispatchEvent(new Event(OPERATOR_CHANGED));
   }, []);
 
   const clearOperator = useCallback(() => {
     localStorage.removeItem(STORAGE_KEY);
     setOperatorState(null);
+    window.dispatchEvent(new Event(OPERATOR_CHANGED));
   }, []);
 
   return { operator, setOperator, clearOperator };
