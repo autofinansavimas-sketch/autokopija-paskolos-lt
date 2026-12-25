@@ -1290,7 +1290,18 @@ export default function Admin() {
       setSubmissions(prev => prev.map(item => item.id === sub.id ? { ...item, ...patch } : item));
       setSelectedSubmission(prev => prev?.id === sub.id ? { ...prev, ...patch } : prev);
       if (selectedSubmissionRef.current?.id === sub.id) setNextActionDraft(patch.next_action);
-      await Promise.all([fetchComments(), fetchReminders()]);
+      const [commentResult] = await Promise.all([
+        supabase.from("submission_comments").select("*").eq("submission_id", sub.id).order("created_at", { ascending: true }),
+        fetchReminders(),
+      ]);
+      if (commentResult.error) throw commentResult.error;
+      setComments(prev => ({
+        ...prev,
+        [sub.id]: (commentResult.data || []).map(row => {
+          const profile = profiles.find(p => p.user_id === row.user_id);
+          return { ...row, user_email: profile?.email || "Nežinomas", user_display_name: profile?.display_name || undefined };
+        }),
+      }));
       syncToMeta({ type: "comment", submission_id: sub.id, comment: commentText });
       toast({ title: `Perduota perskambinti: ${recipient}`, description: "Kolegai sukurtas priminimas po 30 min. Esamas neužbaigtas perdavimo priminimas nekartojamas." });
     } catch {
@@ -2551,44 +2562,44 @@ export default function Admin() {
         
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
           <TabsList className="w-full h-auto p-1 bg-card border rounded-xl flex justify-start overflow-x-auto gap-1">
-            <TabsTrigger value="kanban" className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm transition-all">
+            <TabsTrigger value="kanban" className="flex items-center justify-center gap-1.5 min-h-11 shrink-0 py-2 px-3 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm transition-all">
               <LayoutDashboard className="h-4 w-4" />
-              <span className="hidden sm:inline text-xs font-medium">Paraiškos</span>
+              <span className="text-xs font-medium whitespace-nowrap">Paraiškos</span>
             </TabsTrigger>
-            <TabsTrigger value="todo" className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm transition-all">
+            <TabsTrigger value="todo" className="flex items-center justify-center gap-1.5 min-h-11 shrink-0 py-2 px-3 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm transition-all">
               <CheckSquare className="h-4 w-4" />
-              <span className="hidden sm:inline text-xs font-medium">Darbai</span>
+              <span className="text-xs font-medium whitespace-nowrap">Darbai</span>
             </TabsTrigger>
-            <TabsTrigger value="automations" className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm transition-all">
+            <TabsTrigger value="automations" className="flex items-center justify-center gap-1.5 min-h-11 shrink-0 py-2 px-3 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm transition-all">
               <Zap className="h-4 w-4" />
-              <span className="hidden sm:inline text-xs font-medium">Auto</span>
+              <span className="text-xs font-medium whitespace-nowrap">Auto</span>
             </TabsTrigger>
 
-            <TabsTrigger value="calendar" className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm transition-all">
+            <TabsTrigger value="calendar" className="flex items-center justify-center gap-1.5 min-h-11 shrink-0 py-2 px-3 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm transition-all">
               <Calendar className="h-4 w-4" />
-              <span className="hidden sm:inline text-xs font-medium">Kalendorius</span>
+              <span className="text-xs font-medium whitespace-nowrap">Kalendorius</span>
             </TabsTrigger>
-            <TabsTrigger value="facebook" className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm transition-all relative">
+            <TabsTrigger value="facebook" className="flex items-center justify-center gap-1.5 min-h-11 shrink-0 py-2 px-3 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm transition-all relative">
               <Facebook className="h-4 w-4" />
-              <span className="hidden sm:inline text-xs font-medium">Facebook</span>
+              <span className="text-xs font-medium whitespace-nowrap">Facebook</span>
               {facebookLeads.length > 0 && (
                 <Badge variant="secondary" className="absolute -top-1 -right-1 h-4 min-w-4 px-1 text-[10px]">
                   {facebookLeads.length}
                 </Badge>
               )}
             </TabsTrigger>
-            <TabsTrigger value="trash" className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm transition-all relative">
+            <TabsTrigger value="trash" className="flex items-center justify-center gap-1.5 min-h-11 shrink-0 py-2 px-3 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm transition-all relative">
               <Archive className="h-4 w-4" />
-              <span className="hidden sm:inline text-xs font-medium">Šiukšliadėžė</span>
+              <span className="text-xs font-medium whitespace-nowrap">Šiukšliadėžė</span>
               {deletedSubmissions.length > 0 && (
                 <Badge variant="destructive" className="absolute -top-1 -right-1 h-4 min-w-4 px-1 text-[10px]">
                   {deletedSubmissions.length}
                 </Badge>
               )}
             </TabsTrigger>
-            <TabsTrigger value="users" className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm transition-all">
+            <TabsTrigger value="users" className="flex items-center justify-center gap-1.5 min-h-11 shrink-0 py-2 px-3 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm transition-all">
               <Users className="h-4 w-4" />
-              <span className="hidden sm:inline text-xs font-medium">Vartotojai</span>
+              <span className="text-xs font-medium whitespace-nowrap">Vartotojai</span>
             </TabsTrigger>
           </TabsList>
           
